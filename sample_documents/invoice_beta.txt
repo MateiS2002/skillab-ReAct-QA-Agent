@@ -1,0 +1,31 @@
+Invoice Beta
+
+Invoice number: INV-2026-001.
+Supplier: SkillLab Demo SRL.
+Client: Matei Stanescu.
+Issue date: 01-07-2026.
+Payment due date: 15-07-2026.
+Currency: RON.
+
+This invoice covers consulting and educational support services for an AI agent development project. The services include architecture review, implementation guidance, debugging support, database modeling, and explanations of retrieval augmented generation concepts.
+
+Line item 1: Python agent architecture mentoring.
+Quantity: 6 hours.
+Unit price: 100 RON.
+Subtotal: 600 RON.
+
+Line item 2: RAG pipeline implementation guidance.
+Quantity: 4 hours.
+Unit price: 125 RON.
+Subtotal: 500 RON.
+
+Line item 3: PostgreSQL and pgvector setup support.
+Quantity: 1 hour.
+Unit price: 150 RON.
+Subtotal: 150 RON.
+
+The total amount due is 1250 RON. Payment must be made by bank transfer no later than 15-07-2026. If payment is not received by the due date, the supplier may apply late payment penalties according to the active service agreement.
+
+The client should include the invoice number INV-2026-001 in the payment description. Questions about this invoice should be sent to the supplier before the payment due date.
+
+This invoice is a synthetic test document created for a RAG homework project. It does not represent a real commercial transaction.

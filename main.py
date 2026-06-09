@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 import shutil
 import textwrap
 
@@ -7,6 +8,10 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from agent import run_agent
+from rag.pipeline import process_document
+
+
+SAMPLE_DOCUMENTS_DIR = Path("sample_documents")
 
 
 def print_wrapped(label: str, text: str) -> None:
@@ -41,7 +46,10 @@ def print_wrapped(label: str, text: str) -> None:
 def main():
     print("ReAct QA Agent")
     print("Type your question and press Enter.")
-    print("Commands: /exit, /quit, /verbose on, /verbose off, /history, /clear")
+    print(
+        "Commands: /exit, /quit, /verbose on, /verbose off, /history, /clear, "
+        "/load <file|path|all>"
+    )
     print(f"Using provider: {os.getenv("LLM_PROVIDER")}")
 
     verbose = False
@@ -86,11 +94,46 @@ def main():
             print("Conversation history cleared.")
             continue
 
+        if user_input.startswith("/load"):
+            target = user_input.removeprefix("/load").strip()
+            if not target:
+                print("Usage: /load <file|path|all>")
+                continue
+
+            if target == "all":
+                supported_extensions = ("*.txt", "*.pdf", "*.docx")
+                paths = []
+
+                for pattern in supported_extensions:
+                    paths.extend(SAMPLE_DOCUMENTS_DIR.glob(pattern))
+
+                paths = sorted(paths)
+                if not paths:
+                    print(f"No supported documents found in {SAMPLE_DOCUMENTS_DIR}.")
+                    continue
+            else:
+                path = Path(target)
+                if not path.exists():
+                    path = SAMPLE_DOCUMENTS_DIR / target
+                paths = [path]
+
+            for path in paths:
+                if not path.exists():
+                    print(f"Document not found: {path}")
+                    continue
+
+                result = process_document(path)
+                if result.success:
+                    print(f"Loaded: {path.name}")
+                else:
+                    print(f"Failed to load {path.name}: {result.error}")
+            continue
+
         try:
             answer = run_agent(
                 user_input,
                 conversation_history=conversation_history,
-                max_iterations=5,
+                max_iterations=7,
                 verbose=verbose,
             )
         except Exception as error:

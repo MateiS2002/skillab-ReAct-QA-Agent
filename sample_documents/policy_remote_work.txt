@@ -1,0 +1,15 @@
+Remote Work Policy
+
+This remote work policy describes the rules for employees and contractors who work outside the company office. The policy applies to engineering, product, design, and operations teams. It is designed to protect company data while allowing flexible work arrangements.
+
+Employees may work remotely up to three days per week. Additional remote work days require written approval from the direct manager. Employees must remain reachable during core collaboration hours between 10:00 and 16:00 local time.
+
+Security training is mandatory once every six months. The training covers password hygiene, phishing detection, secure handling of credentials, and safe usage of company devices. Employees who do not complete security training on time may temporarily lose access to sensitive systems.
+
+Company devices must be encrypted. Disk encryption must remain active at all times, and employees are not allowed to disable antivirus, endpoint protection, or operating system security updates. Lost or stolen devices must be reported within 24 hours.
+
+Work documents should be stored only in approved company systems. Personal cloud storage accounts must not be used for source code, client documents, financial records, or internal planning material.
+
+Meetings that include confidential information should be held in private spaces. Employees working from public locations must use headphones and must avoid displaying sensitive material on screens that can be seen by others.
+
+The company may audit remote work compliance. Repeated violations can lead to restricted remote work privileges, disciplinary review, or removal of access to sensitive projects.

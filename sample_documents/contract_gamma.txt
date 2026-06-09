@@ -1,0 +1,15 @@
+Contract Gamma
+
+This confidentiality and collaboration agreement is made between a technology consultant and a software product company. The agreement covers prototype development, product research, and technical discussions related to a private AI-enabled platform.
+
+Confidential information includes product roadmaps, unpublished user interface designs, source code, model prompts, evaluation datasets, database exports, customer interview notes, and infrastructure details. Confidential information may be shared only with people who have a legitimate project role and written authorization.
+
+Confidential information must not be shared with third parties. It must not be posted in public repositories, pasted into public chat systems, included in blog posts, or used in portfolio materials without written approval from the company.
+
+Either party may end the agreement immediately if confidentiality is breached. A confidentiality breach includes unauthorized disclosure of private documents, accidental publication of credentials, or sharing source code with an external person who is not covered by this agreement.
+
+After the agreement ends, each party must delete or return confidential materials within 10 business days. Backup copies may be retained only if deletion is technically impossible, but such copies must remain protected and inaccessible for normal business use.
+
+The consultant may describe the general type of work performed, such as backend development or AI architecture support, but may not reveal client names, product details, architecture diagrams, financial information, or implementation secrets.
+
+Disputes related to confidentiality obligations will be resolved by arbitration in Bucharest, Romania. The arbitration language will be Romanian unless both parties agree in writing to use English.

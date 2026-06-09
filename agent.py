@@ -214,13 +214,48 @@ def has_tool_observation(scratchpad: list[str], tool_name: str) -> bool:
 
 
 def request_requires_calculator(user_input: str) -> bool:
-    return bool(re.search(r"\d+(?:\s*[+\-*/]\s*\d+)+", user_input))
+    normalized = user_input.lower()
+    has_number = bool(re.search(r"\d", normalized))
+    arithmetic_expression = bool(re.search(r"\d+(?:\s*[+\-*/]\s*\d+)+", normalized))
+    math_terms = [
+        "calculate",
+        "calculation",
+        "discount",
+        "percentage",
+        "percent",
+        "total",
+        "subtotal",
+        "amount",
+        "price",
+        "cost",
+        "sum",
+        "difference",
+        "multiply",
+        "divide",
+    ]
+
+    return arithmetic_expression or (
+        has_number and any(term in normalized for term in math_terms)
+    )
 
 
 def request_requires_date(user_input: str) -> bool:
     normalized = user_input.lower()
+
+    document_date_terms = [
+        "due date",
+        "issue date",
+        "invoice date",
+        "delivery date",
+        "contract date",
+        "payment date",
+    ]
+
+    if any(term in normalized for term in document_date_terms):
+        return False
+
     date_terms = [
-        "date",
+        "current date",
         "day is today",
         "what day",
         "today",
@@ -243,8 +278,39 @@ def request_requires_time(user_input: str) -> bool:
     return any(term in normalized for term in time_terms)
 
 
+def request_requires_document_search(user_input: str) -> bool:
+    normalized = user_input.lower()
+    document_terms = [
+        "loaded document",
+        "uploaded document",
+        "local document",
+        "document",
+        "contract",
+        "invoice",
+        "policy",
+        "clause",
+        "termination",
+        "confidentiality",
+        "breach",
+        "payment due date",
+        "penalty",
+        "penalties",
+        "warranty",
+        "arbitration",
+        "remote work",
+        "security training",
+        "supplier",
+        "client",
+    ]
+
+    return any(term in normalized for term in document_terms)
+
+
 def missing_required_tools(user_input: str, scratchpad: list[str]) -> list[str]:
     required_tools = []
+
+    if request_requires_document_search(user_input):
+        required_tools.append("search_documents")
 
     if request_requires_calculator(user_input):
         required_tools.append("calculator")
@@ -322,10 +388,19 @@ def run_agent(
             missing_tools = missing_required_tools(user_input, scratchpad)
 
             if missing_tools:
+                tool_order_hint = ""
+                if "search_documents" in missing_tools and "calculator" in missing_tools:
+                    tool_order_hint = (
+                        " For document-derived calculations, call "
+                        "search_documents first to retrieve the source numbers, "
+                        "then call calculator with the exact expression."
+                    )
+
                 scratchpad.append(
                     "System correction: this request requires tool observations "
                     f"from {', '.join(missing_tools)} before finalizing. Call the "
                     "missing tool or tools first, then answer using their observations."
+                    f"{tool_order_hint}"
                 )
 
                 if verbose:
