@@ -49,3 +49,16 @@ class TimeParams(BaseModel):
         default=True,
         description="Whether to include seconds in the returned local time.",
     )
+
+
+class SearchDocumentsParams(BaseModel):
+    query: str = Field(
+        description="The question or search query to answer from loaded local documents.",
+        min_length=3,
+    )
+    top_k: int = Field(
+        default=3,
+        description="Maximum number of relevant document chunks to retrieve.",
+        ge=1,
+        le=10,
+    )

@@ -1,13 +1,22 @@
-# SkillLab ReAct QA Agent
+# SkillLab ReAct QA Agent + RAG Document Analyst
 
-Homework project for the SkillLab AI Agent Development course. The goal was to implement a functional ReAct-style QA agent without starting from LangChain.
-- tools, Pydantic schemas, YAML/Jinja prompts, provider calls, and the ReAct loop are wired manually.
+Homework project for the SkillLab AI Agent Development course. The project started as a manual ReAct-style QA agent and was extended with a RAG document analyst pipeline using PostgreSQL + pgvector.
+
+The implementation intentionally keeps the core mechanics explicit instead of hiding them behind LangChain:
+
+- Pydantic tool schemas
+- YAML/Jinja prompts
+- provider adapters
+- manual ReAct loop
+- document loading/chunking/embedding
+- pgvector similarity search
+- agent tool integration
 
 ![CLI demo](cli-test.png)
 
 ## What This Project Does
 
-This is an interactive command-line AI agent that can answer normal questions, remember the current chat session, and call Python tools when reliable external computation or retrieval is needed.
+This is an interactive command-line AI agent that can answer normal questions, remember the current chat session, call Python tools, and answer questions from locally loaded documents.
 
 The agent follows a ReAct flow:
 
@@ -15,38 +24,70 @@ The agent follows a ReAct flow:
 User request -> LLM decides next action -> Python tool runs -> observation returns to LLM -> final answer
 ```
 
-It supports:
+For RAG document questions, the flow is:
 
-- single tool calls
-- multiple tool calls in one turn
+```text
+Document -> load -> chunk -> embed -> store in pgvector
+Question -> embed -> similarity search -> retrieved context -> final answer
+```
+
+## Features
+
+- manual ReAct loop with single and multi-tool calls
 - in-memory conversation history
-- separate per-question ReAct scratchpad
+- separate per-question scratchpad
 - YAML/Jinja prompt registry
 - Pydantic validation for tool parameters
 - OpenAI and LiteLLM provider switching
 - token usage, latency, and tokens/second logging
 - verbose trace mode for debugging tool use
-- code-level guardrails for required tool usage
+- code-level guardrails for required tools
+- document ingestion pipeline for TXT/PDF/DOCX
+- sentence-transformers embeddings
+- PostgreSQL + pgvector storage
+- Alembic migrations
+- RAG search tool connected to the existing agent
+- `/load` CLI command for ingesting test documents
 
 ## Project Structure
 
 ```text
 .
-├── agent.py                 # Provider adapters, ReAct loop, guardrails, token logging
-├── main.py                  # Interactive CLI
+├── agent.py                    # Provider adapters, ReAct loop, guardrails, token logging
+├── main.py                     # Interactive CLI and /load command
+├── docker-compose.yml          # PostgreSQL + pgvector
+├── alembic.ini                 # Alembic configuration
+├── alembic/
+│   ├── env.py                  # Migration environment wired to rag.database
+│   └── versions/
+│       └── 0001_create_rag_tables.py
+├── rag/
+│   ├── database.py             # SQLAlchemy engine, session, transaction manager
+│   ├── models.py               # Document and DocumentChunk models
+│   ├── repositories.py         # Repository pattern for documents/chunks/search
+│   ├── loaders.py              # TXT/PDF/DOCX loading
+│   ├── chunker.py              # Text splitting with overlap
+│   ├── embeddings.py           # sentence-transformers embedding helpers
+│   ├── pipeline.py             # load -> chunk -> embed -> store
+│   ├── service.py              # RAGService search/context formatting
+│   └── schemas.py              # Pydantic document pipeline schemas
 ├── tools/
-│   ├── params_models.py     # Pydantic schemas for tool inputs
-│   ├── registry.py          # TOOL_REGISTRY and @register_tool decorator
-│   ├── tool_wrapper.py      # Safe tool validation/execution/catalog
-│   └── basic_tools.py       # Calculator, date/time, news, and page tools
+│   ├── params_models.py        # Pydantic schemas for tool inputs
+│   ├── registry.py             # TOOL_REGISTRY and @register_tool decorator
+│   ├── tool_wrapper.py         # Safe tool validation/execution/catalog
+│   └── basic_tools.py          # Calculator, date/time, news, page, RAG tools
 ├── prompts/
-│   ├── registry.py          # YAML loader and Jinja renderer
-│   ├── extract.yaml         # User-intent/context understanding rules
-│   ├── planner.yaml         # Tool-planning and response-shape rules
-│   ├── analyst.yaml         # Observation analysis rules
-│   └── summary.yaml         # Final-answer/output contract
-├── cli-test.png             # CLI demonstration screenshot
-├── .env.example             # Example provider configuration
+│   ├── registry.py             # YAML loader and Jinja renderer
+│   ├── extract.yaml
+│   ├── planner.yaml
+│   ├── analyst.yaml
+│   └── summary.yaml
+├── sample_documents/           # Synthetic RAG test documents
+├── logs/                       # Saved CLI traces from manual test runs
+├── scripts/
+│   └── dev.sh                  # uv sync + Docker startup + CLI launcher
+├── cli-test.png
+├── .env.example
 └── README.md
 ```
 
@@ -54,11 +95,12 @@ It supports:
 
 | Tool | Purpose |
 | --- | --- |
-| `calculator` | Evaluates simple arithmetic expressions safely after input validation. |
+| `calculator` | Evaluates simple arithmetic expressions after input validation. |
 | `get_date` | Returns the current date or an offset date in `DD-MM-YYYY` format. |
 | `get_time` | Returns the current local time in `HH:MM` or `HH:MM:SS` format. |
-| `get_latest_news` | Reads Google News RSS headlines for a location/topic and returns titles, sources, dates, snippets, and URLs. |
-| `get_page` | Fetches an accessible HTML page and extracts readable text for summarization. |
+| `get_latest_news` | Reads Google News RSS headlines for a location/topic. |
+| `get_page` | Fetches an accessible HTML page and extracts readable text. |
+| `search_documents` | Searches loaded local documents with pgvector and returns relevant chunks with sources. |
 
 The news tools are intentionally honest about retrieval boundaries: RSS results are treated as headlines/snippets, not full article content. Full-page summaries are only based on `get_page` observations.
 
@@ -66,41 +108,25 @@ The news tools are intentionally honest about retrieval boundaries: RSS results 
 
 This project targets Python 3.12+.
 
-### Option 1: Using `uv`
+### Using `uv`
 
-If you use `uv`, install dependencies with:
+Install dependencies:
 
 ```bash
 uv sync
 ```
 
-Then run:
-
-```bash
-uv run python main.py
-```
-
-### Option 2: Using standard `venv` and `pip`
-
-If you do not use `uv`, create a virtual environment and install the same dependencies manually:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install jinja2 pydantic python-dotenv pyyaml requests
-```
-
-Create a local `.env` file from `.env.example`:
+Create a local `.env` file:
 
 ```bash
 cp .env.example .env
 ```
 
-Then configure one provider.
+Configure one provider.
 
 ### OpenAI Provider
 
-Recommended for the most consistent tool-calling behavior:
+Recommended for the most consistent strict JSON and tool-call behavior:
 
 ```env
 LLM_PROVIDER=openai
@@ -122,18 +148,73 @@ LITELLM_MODEL=gemma
 
 Local models can work, but smaller/quantized models may be less consistent with strict JSON and tool-call formatting.
 
-I tested Gemma 4 E4B with Q4_K_M quantization through Ollama/LiteLLM. It had good local speed, but it was less consistent than OpenAI with strict tool-call behavior.
-
 ### Provider Extensibility
 
-The LLM layer uses a small factory/adapter pattern, so additional providers can be added by implementing another `LLMClient`. A Google Gemini adapter would fit naturally in this structure, but it is intentionally not included because I did not have a Google API key available for testing. I preferred shipping only provider paths that were actually verified.
+The LLM layer uses a small factory/adapter pattern, so additional providers can be added by implementing another `LLMClient`. A Google Gemini adapter would fit naturally in this structure, but it is intentionally not included because I did not have a Google API key available for testing.
+
+## Database Setup
+
+Start PostgreSQL with pgvector:
+
+```bash
+docker compose up -d
+```
+
+Apply migrations:
+
+```bash
+.venv/bin/alembic upgrade head
+```
+
+The default local database URL is:
+
+```text
+postgresql+psycopg://rag_user:rag_password@localhost:5438/rag_db
+```
+
+IntelliJ/DataGrip connection:
+
+```text
+Host: localhost
+Port: 5438
+Database: rag_db
+User: rag_user
+Password: rag_password
+```
+
+The first migration creates:
+
+- `vector` extension
+- `documents`
+- `document_chunks`
+- normal index on `document_id`
+- HNSW index on `embedding vector_cosine_ops`
+
+## Dev Script
+
+For convenience, use:
+
+```bash
+./scripts/dev.sh
+```
+
+It runs:
+
+```text
+uv sync
+source .venv/bin/activate
+docker compose up -d
+python main.py
+```
+
+This keeps infrastructure startup outside the Python application while still making local development easy.
 
 ## Running The Agent
 
-If your virtual environment is active:
+Manual run:
 
 ```bash
-python3 main.py
+python main.py
 ```
 
 Or with `uv`:
@@ -145,23 +226,59 @@ uv run python main.py
 CLI commands:
 
 ```text
-/verbose on   Show ReAct trace and tool calls
-/verbose off  Hide ReAct trace
-/history      Print current in-memory conversation history
-/clear        Clear conversation history
-/exit         Quit
-/quit         Quit
+/verbose on              Show ReAct trace and tool calls
+/verbose off             Hide ReAct trace
+/history                 Print current in-memory conversation history
+/clear                   Clear conversation history
+/load all                Load all .txt files from sample_documents/
+/load contract_alpha.txt Load one sample document by name
+/load path/to/file.pdf   Load a TXT/PDF/DOCX by path
+/exit                    Quit
+/quit                    Quit
 ```
 
-Example prompts:
+## RAG Test Documents
+
+The `sample_documents/` folder contains synthetic documents for deterministic testing:
+
+- `contract_alpha.txt`
+- `contract_gamma.txt`
+- `invoice_beta.txt`
+- `policy_remote_work.txt`
+
+Example RAG prompts:
 
 ```text
-What day is today and what is 4 + 34?
-What time is right now?
-Can you read and summarize https://example.com?
-Give me 3 latest news headlines from Bucharest.
-Tell me a short story for a kid that includes math calculations.
+What is the payment due date for invoice beta?
+What happens if confidentiality is breached?
+How often is security training required?
+What is the warranty period?
+Where are confidentiality disputes resolved?
 ```
+
+Example multi-tool prompt:
+
+```text
+What is a 10 percent discount from the total amount in invoice beta?
+```
+
+Expected flow:
+
+```text
+search_documents -> calculator -> final answer
+```
+
+## Logs
+
+The `logs/` folder stores manual CLI traces from development and testing. These logs are useful for showing:
+
+- whether a tool was actually called
+- retrieved RAG chunks and similarity scores
+- rejected final answers and self-correction
+- token usage, latency, and tokens/second
+- multi-step flows such as RAG retrieval followed by calculator use
+
+They are not required at runtime, but they are helpful evidence for the homework/demo process.
 
 ## ReAct And Memory Design
 
@@ -172,6 +289,8 @@ The project separates two memory concepts:
 
 This avoids polluting long-term chat memory with large raw tool outputs while still allowing each question to complete a multi-step reasoning loop.
 
+The document database is persistent. The agent is prompted to call `search_documents` for document-domain questions even if the current chat session did not run `/load`.
+
 ## Guardrails
 
 The agent uses prompt rules plus code-level guardrails. If the model tries to finalize before using a required tool, the loop adds a correction to the scratchpad and gives the model another iteration.
@@ -179,6 +298,9 @@ The agent uses prompt rules plus code-level guardrails. If the model tries to fi
 Current enforced cases:
 
 - arithmetic expressions require `calculator`
+- discounts, percentages, totals, amounts, prices, costs, and penalties with numbers require `calculator`
+- document-domain questions require `search_documents`
+- document-derived calculations require `search_documents` before `calculator`
 - current date/day requests require `get_date`
 - current time requests require `get_time`
 - URL-reading requests require `get_page`
@@ -199,27 +321,33 @@ Verbose mode additionally prints:
 ```text
 Iteration 1
 LLM response: ...
-Calling tool: calculator
+Calling tool: search_documents
 Tool args: ...
 Observation: ...
 ```
 
-This makes it clear whether the model answered directly or actually used a tool.
-
 ## Notes For The SkillLab Assignment
 
-This implementation keeps the core mechanics explicit instead of delegating them to LangChain. That makes the moving parts easier to inspect:
+Homework 1 focused on implementing a manual ReAct QA agent with tools and prompts.
 
-- tool schema validation with Pydantic
-- tool registration via decorators
-- prompt loading with YAML and Jinja2
-- provider abstraction with a small factory
-- manual ReAct loop with tool observations
-- recovery paths for invalid outputs
+Homework 2 extends it into a document analyst with RAG:
+
+- loader registry for TXT/PDF/DOCX
+- chunking with overlap
+- Pydantic schemas for extraction/pipeline results
+- sentence-transformers embeddings
+- PostgreSQL + pgvector storage
+- Alembic migration
+- repository pattern
+- similarity search with cosine distance
+- `RAGService.search/get_context`
+- `search_documents` tool connected to the existing ReAct agent
 
 ## Limitations
 
 - Conversation history is in-memory only and resets when the CLI exits.
+- The document database persists, but `/load` currently skips duplicates by filename.
+- RAG chunking is character-based, so chunks may start mid-word; paragraph-aware chunking would improve retrieval quality.
 - RSS news results are headline/snippet based; they are not full article reads.
 - `get_page` is best-effort and can be blocked by Cloudflare, paywalls, or JavaScript-heavy sites.
 - Token budgeting is observed after each API call, but the project does not yet trim or summarize long history.

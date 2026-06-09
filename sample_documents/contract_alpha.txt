@@ -1,0 +1,15 @@
+Contract Alpha
+
+This service agreement is made between Lunar SRL, referred to as the Provider, and Matei Stanescu, referred to as the Client. The purpose of the agreement is to define the terms under which the Provider offers software consulting, backend development support, and technical documentation services.
+
+The Provider will deliver backend development assistance for Python and Java applications, including API design, database modeling, debugging, and technical explanations. The Client is responsible for providing accurate project requirements, access to relevant repositories, and timely feedback on delivered work.
+
+The contract may be terminated by either party with 30 calendar days written notice. The written notice must be sent by email and must clearly mention the desired termination date. Services already delivered before the termination date remain payable according to the payment terms of this agreement.
+
+Late payments are penalized with 0.1 percent per day from the unpaid invoice amount. The penalty starts on the first calendar day after the payment due date and continues until the full amount is received by the Provider.
+
+The warranty period for delivered technical documentation and backend implementation examples is 24 months from the delivery date. During the warranty period, the Provider will correct documented defects that are caused by mistakes in the delivered work. The warranty does not cover changes caused by external systems, third-party API changes, or modifications made by the Client after delivery.
+
+Confidential information includes source code, database credentials, private API keys, architectural diagrams, business documents, and unpublished product plans. Both parties agree not to share confidential information with third parties without written approval.
+
+Any dispute related to this contract should first be discussed through good-faith negotiation. If the parties cannot reach an agreement within 15 business days, the dispute will be resolved by arbitration in Bucharest, Romania.

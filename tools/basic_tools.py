@@ -8,7 +8,16 @@ from xml.etree import ElementTree
 
 import requests
 
-from tools.params_models import CalculatorParams, DateParams, LatestNewsParams, PageParams, TimeParams
+from rag.database import transaction
+from rag.service import RAGService
+from tools.params_models import (
+    CalculatorParams,
+    DateParams,
+    LatestNewsParams,
+    PageParams,
+    SearchDocumentsParams,
+    TimeParams,
+)
 from tools.registry import register_tool
 
 
@@ -79,6 +88,21 @@ def get_time(params: TimeParams) -> str:
         return current_time.strftime("%H:%M:%S")
 
     return current_time.strftime("%H:%M")
+
+
+@register_tool
+def search_documents(params: SearchDocumentsParams) -> str:
+    """Search loaded local documents and return relevant context chunks with sources."""
+    with transaction() as db:
+        context = RAGService(db).get_context(
+            query=params.query,
+            top_k=params.top_k,
+        )
+
+    if not context:
+        return "No relevant loaded document context was found for this query."
+
+    return context
 
 @register_tool
 def get_latest_news(params: LatestNewsParams) -> str:

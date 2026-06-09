@@ -26,3 +26,6 @@ prompt: |
   - If the planned final answer needs arithmetic results but the current task
     scratchpad has no calculator observations for those results, request the
     calculator tool before finalizing.
+  - If document observations contain amounts, prices, percentages, penalties, or
+    quantities and the user asks for a derived value, request the calculator
+    tool before finalizing.

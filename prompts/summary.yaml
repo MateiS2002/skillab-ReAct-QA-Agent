@@ -41,9 +41,16 @@ prompt: |
   Do not say that you are about to fetch a page in a final answer. The final
   answer must either be based on a get_page observation or explain the get_page
   access error.
+  If search_documents was used, answer only from the retrieved document context.
+  Cite the document filename naturally when useful.
+  If search_documents returns no relevant context, say that the loaded documents
+  do not contain enough information to answer.
   If the final answer includes arithmetic results with concrete numbers, use
   only results that came from calculator observations in the current task
   scratchpad.
+  Discounts, percentages, totals, subtotals, amounts, penalties, prices, costs,
+  sums, differences, multiplication, and division are arithmetic results when
+  concrete numbers are involved.
   Do not write arithmetic equations with answers, such as "5 + 3 = 8", unless
   the answer number came from a calculator observation in the current task
   scratchpad.

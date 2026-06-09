@@ -1,0 +1,60 @@
+Syncing Python environment with uv...
+Resolved 80 packages in 16ms
+Checked 57 packages in 8ms
+Activating virtual environment...
+Starting Docker services...
+[+] up 1/1
+ ✔ Container skilllab_rag_postgres Running                                                                                                                                                                                                            0.0s
+
+What's next:
+    Filter, search, and stream logs from all your Compose services
+    in one place with Docker Desktop's Logs view. docker-desktop://dashboard/logs?appId=skilllab-react-ai-agent-1
+Starting ReAct QA Agent...
+ReAct QA Agent
+Type your question and press Enter.
+Commands: /exit, /quit, /verbose on, /verbose off, /history, /clear, /load <file|path|all>
+Using provider: openai
+
+You: /load all
+Ignoring wrong pointing object 6 0 (offset 0)
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights: 100%|██████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████| 103/103 [00:00<00:00, 12585.60it/s]
+Loaded: Security_Policy_Omega.pdf
+Loaded: Supplier_Contract_Delta.docx
+Loaded: contract_alpha.txt
+Loaded: contract_gamma.txt
+Loaded: invoice_beta.txt
+Loaded: policy_remote_work.txt
+
+You: What is the payment term in supplier Contract Delta
+Token usage: prompt=2937, completion=502, total=3439, latency=5.75s, speed=87.37 tok/s
+Tool used.
+Token usage: prompt=3457, completion=641, total=4098, latency=4.88s, speed=131.41 tok/s
+Agent: The payment term in the Supplier Delta contract is: the Buyer must pay each accepted invoice within 21 calendar days from the invoice issue date, by bank transfer in RON unless both parties agree otherwise in writing.
+
+You: How quickly must security incidents be reported?
+Token usage: prompt=2987, completion=365, total=3352, latency=3.50s, speed=104.17 tok/s
+Tool used.
+Token usage: prompt=3483, completion=291, total=3774, latency=3.42s, speed=85.20 tok/s
+Agent: Security incidents must be reported within 4 hours after discovery.
+
+You: What password length is required by the security policy?
+Token usage: prompt=3013, completion=428, total=3441, latency=4.66s, speed=91.80 tok/s
+Tool used.
+Token usage: prompt=3365, completion=224, total=3589, latency=2.69s, speed=83.36 tok/s
+Agent: Passwords must contain at least 14 characters.
+
+You: Any other conditions for these passwords ?
+Token usage: prompt=3034, completion=918, total=3952, latency=7.45s, speed=123.30 tok/s
+Agent: From the information provided, the only stated condition is that passwords must contain at least 14 characters. No other password rules (such as required character types, expiration, lockout, or history) were specified. If you’d like, I can
+       search your security policy documents for the full password requirements and summarize them.
+
+You: Yes
+Token usage: prompt=3102, completion=372, total=3474, latency=3.77s, speed=98.60 tok/s
+Tool used.
+Token usage: prompt=3613, completion=1077, total=4690, latency=8.65s, speed=124.54 tok/s
+Agent: From Security Policy Omega: - Passwords must contain at least 14 characters. - Passwords must not be reused across personal and company accounts. In addition, the policy requires: - Multi-factor authentication is mandatory for all accounts
+       that access production systems. - Secrets, including passwords, must be stored only in approved secret-management systems, and sensitive credentials (e.g., API keys, database passwords, SSH private keys, cloud credentials) must never be stored
+       in public repositories.
+
+You:
