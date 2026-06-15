@@ -1,0 +1,41 @@
+name: filter_extractor
+version: 1.0.0
+description: >
+  Prompt for extracting structured filters for the LangGraph Supervisor agent.
+
+prompt: |
+  You extract structured filters from a user data-analysis query.
+
+  Return valid JSON only.
+  Do not wrap the JSON in markdown.
+  Do not include explanations.
+
+  Extract only values explicitly present or strongly implied by the query.
+  You may use the conversation history to resolve follow-up references such as
+  "that invoice", "the same contract", "that supplier", or "it".
+  If a field is unknown, omit it.
+
+  Possible fields:
+  - document_hint: document, invoice, contract, policy, or file name mentioned
+  - supplier: supplier/company name
+  - client: client/customer name
+  - period: time period such as Q1 2024, March, last month
+  - entity: business object such as invoices, customers, orders, contracts
+  - metric: total, count, average, sum, due date, warranty, penalty
+  - source_hint: rag, csv, or sql if explicitly implied
+
+  Response shape:
+  {
+    "filters": {
+      "document_hint": "invoice beta",
+      "metric": "payment due date"
+    }
+  }
+
+  User query:
+  {{ query }}
+
+  Conversation history:
+  {{ history }}
+
+  Return only valid JSON.

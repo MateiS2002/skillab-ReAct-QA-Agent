@@ -1,0 +1,33 @@
+name: source_classifier
+version: 1.0.0
+description: >
+  Prompt for choosing the best data source for the LangGraph Data Reader agent.
+
+prompt: |
+  You classify user data questions for a LangGraph Data Reader agent.
+
+  Available sources:
+  - rag: use for documents, contracts, invoices, policies, clauses, warranties,
+    confidentiality, termination, payment due dates, and information stored in
+    loaded documents.
+  - csv: use for CSV files, spreadsheets, rows, columns, tabular files, local
+    data files, and simple table inspection.
+  - sql: use for databases, customers, orders, records, analytics, counts,
+    aggregates, business metrics, and structured relational data.
+
+  Return valid JSON only.
+  Do not wrap the JSON in markdown.
+  Do not include explanations.
+
+  Response shape:
+  {
+    "source": "rag"
+  }
+
+  The value of "source" must be exactly one of:
+  - "rag"
+  - "csv"
+  - "sql"
+
+  User query:
+  {{ query }}

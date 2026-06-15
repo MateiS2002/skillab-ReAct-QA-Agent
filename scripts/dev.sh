@@ -23,5 +23,5 @@ source "$PROJECT_ROOT/.venv/bin/activate"
 echo "Starting Docker services..."
 docker compose up -d
 
-echo "Starting ReAct QA Agent..."
-python main.py
+echo "Starting LangGraph Supervisor Agent..."
+python main_graph.py

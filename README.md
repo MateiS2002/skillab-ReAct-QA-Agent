@@ -1,114 +1,102 @@
-# SkillLab ReAct QA Agent + RAG Document Analyst
+# SkillLab LangGraph Data Reader Agent
 
-Homework project for the SkillLab AI Agent Development course. The project started as a manual ReAct-style QA agent and was extended with a RAG document analyst pipeline using PostgreSQL + pgvector.
+Homework project for the SkillLab AI Agent Development course.
 
-The implementation intentionally keeps the core mechanics explicit instead of hiding them behind LangChain:
+This version implements a LangGraph-based Data Reader and Supervisor agent. It extends the previous RAG document analyst into a typed graph with nodes, conditional edges, retry/fallback behavior, shared state, worker delegation, and LLM-based postprocessing.
 
-- Pydantic tool schemas
-- YAML/Jinja prompts
-- provider adapters
-- manual ReAct loop
-- document loading/chunking/embedding
-- pgvector similarity search
-- agent tool integration
+## Assignment Scope
 
-![CLI demo](cli-test.png)
+Homework 3 asks for two connected parts:
 
-## What This Project Does
+1. Build a Data Reader agent with typed state, nodes, conditional routing, retry, and fallback.
+2. Extend the Data Reader into a multi-agent orchestration system with a Supervisor, shared state, worker results, and error handling.
 
-This is an interactive command-line AI agent that can answer normal questions, remember the current chat session, call Python tools, and answer questions from locally loaded documents.
+This project implements that flow with:
 
-The agent follows a ReAct flow:
+- a LangGraph `DataReaderAgent`
+- a LangGraph `SupervisorAgent`
+- real RAG retrieval from PostgreSQL + pgvector
+- real CSV reading/filtering/aggregation
+- a placeholder SQL worker path for orchestration demonstration
+- YAML/Jinja prompts for source routing, intent detection, filter extraction, and final answer synthesis
+- a command-line interface for loading documents and testing the graph
 
-```text
-User request -> LLM decides next action -> Python tool runs -> observation returns to LLM -> final answer
-```
-
-For RAG document questions, the flow is:
+## Architecture
 
 ```text
-Document -> load -> chunk -> embed -> store in pgvector
-Question -> embed -> similarity search -> retrieved context -> final answer
+User query
+  -> Supervisor preprocess
+       -> detect intent
+       -> extract filters
+       -> select wrapped DataReader worker
+  -> DataReader graph
+       -> parse query
+       -> decide source: rag / csv / sql
+       -> generate query
+       -> execute selected source
+       -> check result
+       -> retry or fallback when needed
+  -> Supervisor postprocess
+       -> synthesize final answer with LLM
 ```
 
-## Features
+The top-level supervisor acts as the orchestrator. It owns the shared state, detects intent, extracts filters, delegates to the wrapped L5 Data Reader worker, collects `worker_results`, and writes the final answer.
 
-- manual ReAct loop with single and multi-tool calls
-- in-memory conversation history
-- separate per-question scratchpad
-- YAML/Jinja prompt registry
-- Pydantic validation for tool parameters
-- OpenAI and LiteLLM provider switching
-- token usage, latency, and tokens/second logging
-- verbose trace mode for debugging tool use
-- code-level guardrails for required tools
-- document ingestion pipeline for TXT/PDF/DOCX
-- sentence-transformers embeddings
-- PostgreSQL + pgvector storage
-- Alembic migrations
-- RAG search tool connected to the existing agent
-- `/load` CLI command for ingesting test documents
+## Implemented Workers
+
+| Source | Status | Description |
+| --- | --- | --- |
+| `rag` | Fully implemented | Searches loaded TXT/PDF/DOCX documents stored in PostgreSQL + pgvector. |
+| `csv` | Fully implemented | Reads `sample_documents/invoices.csv`, previews rows, filters rows, counts rows, and calculates totals/averages. |
+| `sql` | Placeholder | Demonstrates routing/fallback extension point for a future relational SQL worker. |
 
 ## Project Structure
 
 ```text
 .
-├── agent.py                    # Provider adapters, ReAct loop, guardrails, token logging
-├── main.py                     # Interactive CLI and /load command
-├── docker-compose.yml          # PostgreSQL + pgvector
-├── alembic.ini                 # Alembic configuration
+├── main_graph.py                  # LangGraph CLI for Homework 3
+├── graph_agent/
+│   ├── state.py                   # TypedDict state definitions and reducers
+│   ├── data_reader.py             # Data Reader graph: parse/route/execute/retry/fallback
+│   └── supervisor.py              # Supervisor graph: preprocess/delegate/postprocess
+├── prompts/
+│   ├── intent_detector.yaml       # LLM intent classification
+│   ├── filter_extractor.yaml      # LLM structured filter extraction
+│   ├── source_classifier.yaml     # LLM source routing: rag/csv/sql
+│   ├── supervisor_response.yaml   # Final answer synthesis
+│   └── registry.py                # YAML + Jinja prompt renderer
+├── rag/
+│   ├── database.py                # SQLAlchemy engine/session helpers
+│   ├── models.py                  # Document and DocumentChunk models
+│   ├── repositories.py            # Repository pattern and pgvector search
+│   ├── loaders.py                 # TXT/PDF/DOCX loaders
+│   ├── chunker.py                 # Text chunking with overlap
+│   ├── embeddings.py              # sentence-transformers embeddings
+│   ├── pipeline.py                # load -> chunk -> embed -> store
+│   └── service.py                 # RAG context retrieval service
+├── sample_documents/
+│   ├── contract_alpha.txt
+│   ├── contract_gamma.txt
+│   ├── invoice_beta.txt
+│   ├── policy_remote_work.txt
+│   ├── Security_Policy_Omega.pdf
+│   ├── Supplier_Contract_Delta.docx
+│   └── invoices.csv               # CSV worker test file
 ├── alembic/
-│   ├── env.py                  # Migration environment wired to rag.database
 │   └── versions/
 │       └── 0001_create_rag_tables.py
-├── rag/
-│   ├── database.py             # SQLAlchemy engine, session, transaction manager
-│   ├── models.py               # Document and DocumentChunk models
-│   ├── repositories.py         # Repository pattern for documents/chunks/search
-│   ├── loaders.py              # TXT/PDF/DOCX loading
-│   ├── chunker.py              # Text splitting with overlap
-│   ├── embeddings.py           # sentence-transformers embedding helpers
-│   ├── pipeline.py             # load -> chunk -> embed -> store
-│   ├── service.py              # RAGService search/context formatting
-│   └── schemas.py              # Pydantic document pipeline schemas
-├── tools/
-│   ├── params_models.py        # Pydantic schemas for tool inputs
-│   ├── registry.py             # TOOL_REGISTRY and @register_tool decorator
-│   ├── tool_wrapper.py         # Safe tool validation/execution/catalog
-│   └── basic_tools.py          # Calculator, date/time, news, page, RAG tools
-├── prompts/
-│   ├── registry.py             # YAML loader and Jinja renderer
-│   ├── extract.yaml
-│   ├── planner.yaml
-│   ├── analyst.yaml
-│   └── summary.yaml
-├── sample_documents/           # Synthetic RAG test documents
-├── logs/                       # Saved CLI traces from manual test runs
-├── scripts/
-│   └── dev.sh                  # uv sync + Docker startup + CLI launcher
-├── cli-test.png
+├── docker-compose.yml             # PostgreSQL + pgvector
+├── scripts/dev.sh                 # uv sync + Docker startup + LangGraph CLI
+├── logs/                          # Manual test logs
 ├── .env.example
 └── README.md
 ```
 
-## Available Tools
-
-| Tool | Purpose |
-| --- | --- |
-| `calculator` | Evaluates simple arithmetic expressions after input validation. |
-| `get_date` | Returns the current date or an offset date in `DD-MM-YYYY` format. |
-| `get_time` | Returns the current local time in `HH:MM` or `HH:MM:SS` format. |
-| `get_latest_news` | Reads Google News RSS headlines for a location/topic. |
-| `get_page` | Fetches an accessible HTML page and extracts readable text. |
-| `search_documents` | Searches loaded local documents with pgvector and returns relevant chunks with sources. |
-
-The news tools are intentionally honest about retrieval boundaries: RSS results are treated as headlines/snippets, not full article content. Full-page summaries are only based on `get_page` observations.
+Legacy Homework 1 files such as `agent.py`, `main.py`, and `tools/` are still present because the LangGraph implementation reuses the existing LLM provider adapter and RAG/tooling foundation. The main entry point for this homework is `main_graph.py`.
 
 ## Setup
 
 This project targets Python 3.12+.
-
-### Using `uv`
 
 Install dependencies:
 
@@ -116,17 +104,13 @@ Install dependencies:
 uv sync
 ```
 
-Create a local `.env` file:
+Create a local environment file:
 
 ```bash
 cp .env.example .env
 ```
 
-Configure one provider.
-
-### OpenAI Provider
-
-Recommended for the most consistent strict JSON and tool-call behavior:
+Configure the LLM provider:
 
 ```env
 LLM_PROVIDER=openai
@@ -134,25 +118,9 @@ OPENAI_API_KEY=YOUR_OPENAI_API_KEY
 OPENAI_MODEL=gpt-5-nano-2025-08-07
 ```
 
-During development, using the nano model was very inexpensive for this CLI workflow: roughly 300,000 tokens used cost about $0.04 in my testing.
+The project also keeps the previous LiteLLM provider path available for local model experiments, but OpenAI was used for the most reliable JSON output during LangGraph testing.
 
-### LiteLLM Provider
-
-Useful for local experimentation with Ollama-backed models:
-
-```env
-LLM_PROVIDER=litellm
-LITELLM_URL=http://localhost:4000/chat/completions
-LITELLM_MODEL=gemma
-```
-
-Local models can work, but smaller/quantized models may be less consistent with strict JSON and tool-call formatting.
-
-### Provider Extensibility
-
-The LLM layer uses a small factory/adapter pattern, so additional providers can be added by implementing another `LLMClient`. A Google Gemini adapter would fit naturally in this structure, but it is intentionally not included because I did not have a Google API key available for testing.
-
-## Database Setup
+## Database
 
 Start PostgreSQL with pgvector:
 
@@ -166,13 +134,7 @@ Apply migrations:
 .venv/bin/alembic upgrade head
 ```
 
-The default local database URL is:
-
-```text
-postgresql+psycopg://rag_user:rag_password@localhost:5438/rag_db
-```
-
-IntelliJ/DataGrip connection:
+Default local database connection:
 
 ```text
 Host: localhost
@@ -182,173 +144,131 @@ User: rag_user
 Password: rag_password
 ```
 
-The first migration creates:
+The migration creates:
 
 - `vector` extension
 - `documents`
 - `document_chunks`
-- normal index on `document_id`
-- HNSW index on `embedding vector_cosine_ops`
+- index on `document_id`
+- HNSW vector index for cosine similarity search
 
-## Dev Script
+## Running
 
-For convenience, use:
+Recommended:
 
 ```bash
 ./scripts/dev.sh
 ```
 
-It runs:
-
-```text
-uv sync
-source .venv/bin/activate
-docker compose up -d
-python main.py
-```
-
-This keeps infrastructure startup outside the Python application while still making local development easy.
-
-## Running The Agent
-
 Manual run:
 
 ```bash
-python main.py
+uv run python main_graph.py
 ```
 
-Or with `uv`:
+or:
 
 ```bash
-uv run python main.py
+.venv/bin/python main_graph.py
 ```
 
-CLI commands:
+## CLI Commands
 
 ```text
-/verbose on              Show ReAct trace and tool calls
-/verbose off             Hide ReAct trace
-/history                 Print current in-memory conversation history
-/clear                   Clear conversation history
-/load all                Load all .txt files from sample_documents/
-/load contract_alpha.txt Load one sample document by name
-/load path/to/file.pdf   Load a TXT/PDF/DOCX by path
-/exit                    Quit
-/quit                    Quit
+/load all                  Load all TXT/PDF/DOCX sample documents into pgvector
+/load invoice_beta.txt     Load one sample document by name
+/load path/to/file.pdf     Load one document by path
+/history                   Show in-memory conversation history
+/clear                     Clear conversation memory
+/exit                      Quit
+/quit                      Quit
 ```
 
-## RAG Test Documents
+CSV files are not loaded into pgvector. The CSV worker reads `sample_documents/invoices.csv` directly.
 
-The `sample_documents/` folder contains synthetic documents for deterministic testing:
+## Example Prompts
 
-- `contract_alpha.txt`
-- `contract_gamma.txt`
-- `invoice_beta.txt`
-- `policy_remote_work.txt`
-
-Example RAG prompts:
+RAG document questions:
 
 ```text
 What is the payment due date for invoice beta?
 What happens if confidentiality is breached?
+What is the termination notice in Contract Alpha?
 How often is security training required?
 What is the warranty period?
-Where are confidentiality disputes resolved?
 ```
 
-Example multi-tool prompt:
+CSV worker questions:
 
 ```text
-What is a 10 percent discount from the total amount in invoice beta?
+Show csv rows.
+Show only rows where supplier is TechSoft Labs.
+Count rows for Northwind Retail in the csv.
+In the csv, what is the total amount for supplier TechSoft Labs?
+What is the average total amount for CloudWorks SRL?
 ```
 
-Expected flow:
+Conversation memory example:
 
 ```text
-search_documents -> calculator -> final answer
+What is the payment due date for invoice beta?
+What is the total amount for that invoice?
 ```
 
-## Logs
-
-The `logs/` folder stores manual CLI traces from development and testing. These logs are useful for showing:
-
-- whether a tool was actually called
-- retrieved RAG chunks and similarity scores
-- rejected final answers and self-correction
-- token usage, latency, and tokens/second
-- multi-step flows such as RAG retrieval followed by calculator use
-
-They are not required at runtime, but they are helpful evidence for the homework/demo process.
-
-## ReAct And Memory Design
-
-The project separates two memory concepts:
-
-- **Conversation history**: previous user/assistant turns from the current CLI session.
-- **ReAct scratchpad**: temporary tool calls, observations, corrections, and retries for the current user request.
-
-This avoids polluting long-term chat memory with large raw tool outputs while still allowing each question to complete a multi-step reasoning loop.
-
-The document database is persistent. The agent is prompted to call `search_documents` for document-domain questions even if the current chat session did not run `/load`.
-
-## Guardrails
-
-The agent uses prompt rules plus code-level guardrails. If the model tries to finalize before using a required tool, the loop adds a correction to the scratchpad and gives the model another iteration.
-
-Current enforced cases:
-
-- arithmetic expressions require `calculator`
-- discounts, percentages, totals, amounts, prices, costs, and penalties with numbers require `calculator`
-- document-domain questions require `search_documents`
-- document-derived calculations require `search_documents` before `calculator`
-- current date/day requests require `get_date`
-- current time requests require `get_time`
-- URL-reading requests require `get_page`
-- malformed JSON responses trigger a format-repair iteration
-
-This is visible in verbose mode as additional iterations before the final answer.
+The second question uses the previous turn to resolve `that invoice` as `invoice beta`.
 
 ## Observability
 
-Every model response logs token usage and request timing:
+Each LLM step prints model usage and timing:
 
 ```text
-Token usage: prompt=2303, completion=588, total=2891, latency=5.68s, speed=103.50 tok/s
+LLM intent detector used. model=gpt-5-nano-2025-08-07
+Token usage: prompt=310, completion=82, total=392, latency=2.56s, speed=32.01 tok/s
 ```
 
-Verbose mode additionally prints:
+The CLI also prints the final graph state summary:
 
 ```text
-Iteration 1
-LLM response: ...
-Calling tool: search_documents
-Tool args: ...
-Observation: ...
+Supervisor graph result
+Status: success
+Intent: aggregate
+Selected worker: data_reader
+Selected workers: ['data_reader']
+Filters: {'source_hint': 'csv', 'supplier': 'TechSoft Labs', 'metric': 'total'}
+Worker results:
+Messages:
+Final answer: Total amount for TechSoft Labs in the CSV: 5500.0 RON.
 ```
 
-## Notes For The SkillLab Assignment
+The `logs/` folder contains manual traces from development and testing.
 
-Homework 1 focused on implementing a manual ReAct QA agent with tools and prompts.
+## LangGraph Concepts Demonstrated
 
-Homework 2 extends it into a document analyst with RAG:
-
-- loader registry for TXT/PDF/DOCX
-- chunking with overlap
-- Pydantic schemas for extraction/pipeline results
-- sentence-transformers embeddings
-- PostgreSQL + pgvector storage
-- Alembic migration
-- repository pattern
-- similarity search with cosine distance
-- `RAGService.search/get_context`
-- `search_documents` tool connected to the existing ReAct agent
+- Typed graph state with `TypedDict`
+- Reducers for accumulated fields:
+  - `selected_workers`
+  - `worker_results`
+  - `messages`
+- Node-based graph execution
+- Conditional edges
+- Retry and fallback flow
+- Supervisor/orchestrator pattern
+- Shared state between supervisor and worker
+- LLM-based intent detection
+- LLM-based filter extraction
+- LLM-based source classification
+- LLM-based final answer synthesis
+- Simple in-memory conversation history passed into graph state
 
 ## Limitations
 
-- Conversation history is in-memory only and resets when the CLI exits.
-- The document database persists, but `/load` currently skips duplicates by filename.
-- RAG chunking is character-based, so chunks may start mid-word; paragraph-aware chunking would improve retrieval quality.
-- RSS news results are headline/snippet based; they are not full article reads.
-- `get_page` is best-effort and can be blocked by Cloudflare, paywalls, or JavaScript-heavy sites.
-- Token budgeting is observed after each API call, but the project does not yet trim or summarize long history.
-- The calculator is intentionally simple and restricted to basic arithmetic characters.
+- Conversation memory is in-memory only and resets when the CLI exits.
+- The SQL path is a placeholder worker and does not execute real SQL queries yet.
+- The RAG pipeline skips duplicate documents by filename.
+- Chunking is character-based, so a chunk can start mid-word.
+- The CSV worker is intentionally simple and uses Python's standard `csv` module rather than Pandas.
+- This project uses a manual provider adapter from the previous homework instead of LangChain chat model wrappers.
+
+## Notes
+
+The implementation intentionally keeps the graph mechanics visible for learning purposes. The goal is not to hide orchestration behind high-level abstractions, but to show how typed state, graph nodes, routing, worker results, and postprocessing fit together in a LangGraph agent.

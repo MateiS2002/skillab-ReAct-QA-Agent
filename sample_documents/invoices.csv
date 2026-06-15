@@ -1,0 +1,9 @@
+invoice_id,supplier,client,issue_date,due_date,currency,status,total_amount,category
+INV-2026-001,SkillLab Demo SRL,Matei Stanescu,2026-07-01,2026-07-15,RON,paid,1250.00,education
+INV-2026-002,TechSoft Labs,Northwind Retail,2026-07-03,2026-07-20,RON,pending,2400.00,software
+INV-2026-003,CloudWorks SRL,Northwind Retail,2026-07-10,2026-07-24,RON,overdue,980.00,infrastructure
+INV-2026-004,TechSoft Labs,BlueRiver Studio,2026-08-01,2026-08-15,RON,paid,3100.00,software
+INV-2026-005,DesignForge Agency,Matei Stanescu,2026-08-05,2026-08-19,RON,pending,760.00,design
+INV-2026-006,CloudWorks SRL,GreenLeaf Market,2026-08-12,2026-08-26,RON,paid,1850.00,infrastructure
+INV-2026-007,SkillLab Demo SRL,BlueRiver Studio,2026-09-01,2026-09-15,RON,pending,1450.00,education
+INV-2026-008,DataCraft Analytics,Northwind Retail,2026-09-04,2026-09-18,RON,paid,4200.00,analytics

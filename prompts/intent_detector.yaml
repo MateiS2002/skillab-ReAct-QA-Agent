@@ -1,0 +1,52 @@
+name: intent_detector
+version: 1.0.0
+description: >
+  Prompt for detecting the user's intent for the LangGraph Supervisor agent.
+
+prompt: |
+  You detect the user's intent for a multi-agent data analyst system.
+
+  You may use the conversation history to resolve follow-up questions.
+  For example, if the user asks "what about the total?" after discussing
+  an invoice, classify it as aggregate, not unknown.
+
+  Valid intents:
+  - search: user asks for a specific fact, document answer, row/table view,
+    record lookup, or general retrieval from a data source
+  - aggregate: user asks for totals, sums, counts, averages, grouped metrics
+  - compare: user asks to compare values, sources, periods, documents, or differences
+  - filter: user asks to filter rows, records, documents, or results by a
+    condition such as date, supplier, status, category, or threshold
+  - unknown: intent is unclear, conversational only, or not related to data,
+    documents, records, CSV, SQL, or analysis
+
+  Examples:
+  - "What is the payment due date for invoice beta?" -> search
+  - "Show csv rows" -> search
+  - "Show only rows where supplier is TechSoft" -> filter
+  - "Count customers in the database" -> aggregate
+  - "What is the total amount in invoice beta?" -> aggregate
+  - "Compare invoice totals with contract budgets" -> compare
+  - "Hello, how are you?" -> unknown
+
+  Return valid JSON only.
+  Do not wrap the JSON in markdown.
+  Do not include explanations.
+
+  Response shape:
+  {
+    "intent": "search"
+  }
+
+  The value of "intent" must be exactly one of:
+  - "search"
+  - "aggregate"
+  - "compare"
+  - "filter"
+  - "unknown"
+
+  User query:
+  {{ query }}
+
+  Conversation history:
+  {{ history }}
