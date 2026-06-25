@@ -5,7 +5,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from agent import call_llm, llm_client, print_token_usage
+from agent import call_llm, llm_client, parse_agent_response, print_token_usage
+from classifier.intent_classifier import SklearnIntentClassifier
 from graph_agent.data_reader import DataReaderAgent
 from graph_agent.state import DataReaderState, Intent, SupervisorState
 from langchain_core.messages import AIMessage
@@ -18,11 +19,15 @@ class SupervisorAgent:
         self.prompt_registry = PromptRegistry("prompts")
         self.data_reader = DataReaderAgent()
         self.data_reader_graph = self.data_reader.build_graph()
+        self.intent_classifier = SklearnIntentClassifier(
+            allowed_labels={"search", "extract", "summarize", "unknown"}
+        )
 
     def build_graph(self):
         graph = StateGraph(SupervisorState)
 
         graph.add_node("preprocess", self.preprocess)
+        graph.add_node("memory_check", self.memory_check)
         graph.add_node("data_reader", self.call_data_reader)
         graph.add_node("postprocess", self.postprocess)
 
@@ -34,8 +39,17 @@ class SupervisorAgent:
             "preprocess",
             self.route_after_preprocess,
             {
-                "continue": "data_reader",
+                "continue": "memory_check",
                 "finish": "postprocess",
+            },
+        )
+
+        graph.add_conditional_edges(
+            "memory_check",
+            self.route_after_memory_check,
+            {
+                "answer": "postprocess",
+                "lookup": "data_reader",
             },
         )
 
@@ -51,41 +65,42 @@ class SupervisorAgent:
             }
 
         history_context = self._format_previous_messages(state["previous_messages"])
-        intent = self._llm_detect_intent(query, history_context) or self._rule_based_detect_intent(query)
-        filters = self._llm_extract_filters(query, history_context)
+        intent = (
+            self._sklearn_detect_intent(query)
+            or self._llm_detect_intent(query, history_context)
+            or self._rule_based_detect_intent(query)
+        )
 
         if intent == "unknown":
+            answer = self._llm_conversational_response(query, history_context)
             return {
                 "query": query,
                 "intent": intent,
-                "filters": filters,
+                "filters": {},
                 "selected_worker": None,
                 "status": "success",
                 "error": None,
-                "final_answer": (
-                    "Hello! I am the LangGraph data reader supervisor. "
-                    "Ask me a question about documents, CSV data, SQL records, "
-                    "or analytics and I will route it to the right worker."
-                ),
+                "final_answer": answer,
                 "messages": [
                     AIMessage(
-                        content="Supervisor handled unknown/non-data intent directly."
+                        content="Supervisor handled conversational intent directly."
                     )
                 ],
             }
+
+        filters = self._llm_extract_filters(query, history_context)
 
         return {
             "query": query,
             "intent": intent,
             "filters": filters,
-            "selected_worker": "data_reader",
-            "selected_workers": ["data_reader"],
+            "selected_worker": None,
             "status": "running",
             "error": None,
             "messages": [
                 AIMessage(
                     content=(
-                        f"Supervisor selected data_reader for intent={intent} "
+                        f"Supervisor prepared routing for intent={intent} "
                         f"and filters={filters}"
                     )
                 )
@@ -97,6 +112,32 @@ class SupervisorAgent:
             return "finish"
 
         return "continue"
+
+    def memory_check(self, state: SupervisorState) -> dict[str, Any]:
+        history_context = self._format_previous_messages(state["previous_messages"])
+        answer = self._llm_answer_from_memory(state["query"], history_context)
+
+        if answer:
+            return {
+                "final_answer": answer,
+                "selected_worker": None,
+                "status": "success",
+                "messages": [
+                    AIMessage(content="Supervisor answered from conversation memory.")
+                ],
+            }
+
+        return {
+            "messages": [
+                AIMessage(content="Conversation memory was insufficient; routing to worker.")
+            ]
+        }
+
+    def route_after_memory_check(self, state: SupervisorState) -> str:
+        if state["final_answer"]:
+            return "answer"
+
+        return "lookup"
 
     def call_data_reader(self, state: SupervisorState) -> dict[str, Any]:
         reader_query = self._build_reader_query(state["query"], state["filters"])
@@ -116,6 +157,8 @@ class SupervisorAgent:
         status = "worker_completed" if result["result"] else "worker_failed"
 
         return {
+            "selected_worker": "data_reader",
+            "selected_workers": ["data_reader"],
             "worker_results": [worker_result],
             "error": result["error"],
             "status": status,
@@ -202,10 +245,18 @@ class SupervisorAgent:
             print(f"LLM intent detector used. model={model}")
             print_token_usage(response.usage, response.elapsed_seconds)
 
-            data = json.loads(response.content)
+            data = parse_agent_response(response.content)
             intent = data.get("intent")
 
-            if intent in {"search", "aggregate", "compare", "filter", "unknown"}:
+            if intent in {
+                "search",
+                "extract",
+                "summarize",
+                "aggregate",
+                "compare",
+                "filter",
+                "unknown",
+            }:
                 print(f"LLM intent detector selected: {intent}")
                 return intent
 
@@ -214,6 +265,30 @@ class SupervisorAgent:
         except Exception as error:
             print(f"LLM intent detector failed; using rule-based fallback. Error: {error}")
             return None
+
+    def _sklearn_detect_intent(self, query: str) -> Intent | None:
+        if not self.intent_classifier.is_available:
+            return None
+
+        prediction = self.intent_classifier.predict(query)
+
+        if not prediction:
+            return None
+
+        print(
+            "sklearn intent classifier used. "
+            f"label={prediction.label}, confidence={prediction.percentage}"
+        )
+
+        if prediction.confidence >= self.intent_classifier.min_confidence:
+            print(f"sklearn intent classifier selected: {prediction.label}")
+            return prediction.label  # type: ignore[return-value]
+
+        print(
+            "sklearn intent classifier confidence below threshold; "
+            "falling back to LLM."
+        )
+        return None
 
     def _llm_extract_filters(
         self,
@@ -233,7 +308,7 @@ class SupervisorAgent:
             print(f"LLM filter extractor used. model={model}")
             print_token_usage(response.usage, response.elapsed_seconds)
 
-            data = json.loads(response.content)
+            data = parse_agent_response(response.content)
             filters = data.get("filters", {})
 
             if isinstance(filters, dict):
@@ -245,6 +320,77 @@ class SupervisorAgent:
         except Exception as error:
             print(f"LLM filter extractor failed; continuing without filters. Error: {error}")
             return {}
+
+    def _llm_conversational_response(
+        self,
+        query: str,
+        history_context: str,
+    ) -> str:
+        prompt = self.prompt_registry.render(
+            "graph_conversational_agent",
+            query=query,
+            history=history_context,
+        )
+        messages = [{"role": "user", "content": prompt}]
+
+        fallback = (
+            "I am a LangGraph data analyst agent. I can answer conversational "
+            "questions directly, and I can route document, CSV, or SQL-style "
+            "data questions to the right worker."
+        )
+
+        try:
+            response = call_llm(messages)
+            model = getattr(llm_client, "model", "unknown")
+            print(f"LLM conversational responder used. model={model}")
+            print_token_usage(response.usage, response.elapsed_seconds)
+
+            data = parse_agent_response(response.content)
+            answer = data.get("answer")
+
+            if isinstance(answer, str) and answer.strip():
+                return answer.strip()
+
+            print(f"LLM conversational responder returned invalid answer: {answer}")
+            return fallback
+        except Exception as error:
+            print(f"LLM conversational responder failed. Error: {error}")
+            return fallback
+
+    def _llm_answer_from_memory(
+        self,
+        query: str,
+        history_context: str,
+    ) -> str | None:
+        if history_context == "No previous messages.":
+            return None
+
+        prompt = self.prompt_registry.render(
+            "graph_memory_answer",
+            query=query,
+            history=history_context,
+        )
+        messages = [{"role": "user", "content": prompt}]
+
+        try:
+            response = call_llm(messages)
+            model = getattr(llm_client, "model", "unknown")
+            print(f"LLM memory answer checker used. model={model}")
+            print_token_usage(response.usage, response.elapsed_seconds)
+
+            data = parse_agent_response(response.content)
+            can_answer = data.get("can_answer")
+            answer = data.get("answer")
+
+            if can_answer is True and isinstance(answer, str) and answer.strip():
+                print("LLM memory answer checker selected memory answer.")
+                return answer.strip()
+
+            print("LLM memory answer checker requested fresh lookup.")
+            return None
+        except Exception as error:
+            print(f"LLM memory answer checker failed. Error: {error}")
+            return None
 
     def _llm_format_response(
         self, state: SupervisorState, worker_result: dict[str, Any]
@@ -265,7 +411,7 @@ class SupervisorAgent:
             print(f"LLM supervisor response writer used. model={model}")
             print_token_usage(response.usage, response.elapsed_seconds)
 
-            data = json.loads(response.content)
+            data = parse_agent_response(response.content)
             answer = data.get("answer")
 
             if isinstance(answer, str) and answer.strip():
@@ -305,13 +451,79 @@ class SupervisorAgent:
     def _rule_based_detect_intent(query: str) -> Intent:
         normalized = query.lower()
 
+        data_terms = [
+            "invoice",
+            "contract",
+            "policy",
+            "document",
+            "csv",
+            "table",
+            "row",
+            "rows",
+            "database",
+            "sql",
+            "supplier",
+            "client",
+            "payment",
+            "due date",
+            "warranty",
+            "confidentiality",
+            "termination",
+            "total amount",
+        ]
+
+        action_terms = [
+            "find",
+            "search",
+            "show",
+            "extract",
+            "summarize",
+            "analyze",
+            "compare",
+            "filter",
+            "count",
+            "calculate",
+            "what is",
+            "what are",
+            "how many",
+            "how much",
+        ]
+
+        conversational_terms = [
+            "hello",
+            "hi",
+            "hey",
+            "my name is",
+            "i am",
+            "i'm",
+            "working on",
+            "thanks",
+            "thank you",
+        ]
+
+        is_data_query = any(term in normalized for term in data_terms)
+        has_action = any(term in normalized for term in action_terms)
+        is_conversational = any(term in normalized for term in conversational_terms)
+
+        if is_conversational and not is_data_query and not has_action:
+            return "unknown"
+
         if any(term in normalized for term in ["sum", "total", "average", "count"]):
             return "aggregate"
+
+        if any(term in normalized for term in ["extract", "pull out", "fields"]):
+            return "extract"
+
+        if any(term in normalized for term in ["summarize", "summary", "recap"]):
+            return "summarize"
 
         if any(term in normalized for term in ["compare", "difference", "versus", "vs"]):
             return "compare"
 
         if any(term in normalized for term in ["filter", "where", "only"]):
             return "filter"
+
+        if not is_data_query and not has_action:
+            return "unknown"
 
         return "search"

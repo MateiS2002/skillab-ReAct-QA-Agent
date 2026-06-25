@@ -1,0 +1,107 @@
+query,intent
+What is the payment due date for invoice beta?,search
+Tell me when invoice beta needs to be paid,search
+When must the SkillLab invoice be paid?,search
+Find the total amount due in invoice beta,search
+What is the termination notice in Contract Alpha?,search
+Which language is used for arbitration in Contract Gamma?,search
+What is the confidentiality penalty in Contract Alpha?,search
+Show me the invoice from DesignForge Agency,search
+What is the price for the invoice from 2026-08-05?,search
+Find all pending invoices in the CSV file,search
+Show rows where supplier is TechSoft Labs,search
+What is the warranty period in Contract Alpha?,search
+Where does Contract Gamma say disputes are resolved?,search
+What is the payment description required for invoice beta?,search
+Find the due date for INV-2026-005,search
+What is the supplier for invoice INV-2026-008?,search
+Which client appears on the DesignForge invoice?,search
+What does the remote work policy say about office days?,search
+Find the clause about public portfolio use in Contract Gamma,search
+What does Security Policy Omega say about passwords?,search
+Show the CSV rows for Northwind Retail,search
+Find invoices issued in August 2026,search
+What is the status of the invoice from CloudWorks SRL?,search
+Which invoice has total amount 760 RON?,search
+What does the supplier contract delta say about payment?,search
+Find the section about API keys in the security policy,search
+What is the bank transfer deadline on invoice beta?,search
+Show me records with category infrastructure,search
+What client is associated with INV-2026-004?,search
+Find the late payment rule from the service agreement,search
+What documents mention arbitration in Bucharest?,search
+Which rows are marked overdue?,search
+What is the total for SkillLab Demo SRL invoice INV-2026-001?,search
+Find details about the AI agent development invoice,search
+What does the contract say about confidential information?,search
+Which document contains the phrase written authorization?,search
+Show invoice rows for BlueRiver Studio,search
+What is the due date for the DataCraft Analytics invoice?,search
+Find the policy rule about private credentials,search
+Search loaded documents for warranty details,search
+Look through the documents for warranty coverage,search
+What does Contract Alpha say about delivered services?,search
+Which invoice is paid and has category analytics?,search
+What is the issue date for INV-2026-006?,search
+Extract the parties from Contract Alpha,extract
+Extract the supplier and client from invoice beta,extract
+Pull out the issue date and due date from INV-2026-005,extract
+Extract the confidentiality obligations from Contract Gamma,extract
+Extract all invoice fields from the DesignForge Agency row,extract
+Give me the structured fields from invoice beta,extract
+Extract the termination clause from Contract Alpha,extract
+Pull out the warranty clause as structured data,extract
+Extract all dates mentioned in invoice beta,extract
+Extract the arbitration location and arbitration language from Contract Gamma,extract
+Return the invoice number total and currency from invoice beta,extract
+Extract the supplier names from the CSV rows,extract
+Pull out the client names from all pending invoices,extract
+Extract the security requirements from Security Policy Omega,extract
+Extract the payment terms from Supplier Contract Delta,extract
+Give me the entities in Contract Gamma,extract
+Extract the line items from invoice beta,extract
+Pull out quantity unit price and subtotal for every invoice beta line item,extract
+Extract all clauses related to confidentiality,extract
+Extract policy rules about remote work days,extract
+Return JSON with invoice_id supplier client and total_amount for TechSoft Labs,extract
+Return JSON for the DesignForge invoice row,extract
+Give me structured JSON for one invoice row,extract
+Extract the status and due date of every CSV invoice row,extract
+Pull out all document names that mention payment penalties,extract
+Extract the dispute resolution clause from the gamma contract,extract
+Extract the email notice requirement from Contract Alpha,extract
+Give me the fields from the CloudWorks invoice row,extract
+Extract all monetary amounts from invoice beta,extract
+Pull out the customer and category fields from the CSV data,extract
+Extract the main responsibilities of the provider from Contract Alpha,extract
+Return structured data for INV-2026-008,extract
+Summarize Contract Alpha,summarize
+Give me a short summary of invoice beta,summarize
+Summarize the remote work policy,summarize
+Summarize Contract Gamma in three bullet points,summarize
+Give me a concise summary of Security Policy Omega,summarize
+Summarize the CSV invoice table,summarize
+What is the overall summary of the supplier contract delta?,summarize
+Summarize the documents loaded in the RAG database,summarize
+Give me a plain English summary of the confidentiality agreement,summarize
+Summarize the payment obligations in invoice beta,summarize
+Give me a brief overview of all pending invoices,summarize
+Summarize the main rules from the security policy,summarize
+Summarize the important contract risks,summarize
+Give me a short recap of the gamma contract dispute clause,summarize
+Summarize the invoice data by supplier,summarize
+Provide a high level summary of Contract Alpha,summarize
+Summarize the payment and penalty terms,summarize
+Give me a summary of the line items in invoice beta,summarize
+Summarize the CSV file for a manager,summarize
+Summarize the remote work policy for an employee,summarize
+Make a short executive summary of the supplier agreement,summarize
+Summarize the RAG results you found about arbitration,summarize
+Give me a compact summary of all SkillLab invoices,summarize
+Summarize what the documents say about confidentiality,summarize
+Give me a student friendly summary of the RAG homework documents,summarize
+Summarize the important dates from invoice beta,summarize
+Give me a quick recap of the DesignForge invoice,summarize
+Summarize the security document as actionable rules,summarize
+Provide a summary of the termination and warranty terms,summarize
+Summarize the rows for Northwind Retail,summarize

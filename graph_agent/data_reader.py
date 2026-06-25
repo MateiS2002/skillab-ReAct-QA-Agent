@@ -1,5 +1,5 @@
 import csv
-import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from agent import call_llm, llm_client, print_token_usage
+from agent import call_llm, llm_client, parse_agent_response, print_token_usage
 from graph_agent.state import DataReaderState, DataSource
 from langgraph.graph import END, START, StateGraph
 from prompts.registry import PromptRegistry
@@ -70,6 +70,13 @@ class DataReaderAgent:
     def decide_source(self, state: DataReaderState) -> dict[str, Any]:
         query = state["query"].lower()
         tried = set(state["sources_tried"])
+
+        rule_source = self._rule_based_source_override(query)
+        if rule_source and rule_source not in tried:
+            return {
+                "selected_source": rule_source,
+                "sources_tried": [rule_source],
+            }
 
         llm_source = self._llm_decide_source(state["query"])
         if llm_source and llm_source not in tried:
@@ -298,7 +305,13 @@ class DataReaderAgent:
                 "filters_applied": len(filtered_rows) != len(rows),
             }
 
-        if any(term in normalized_query for term in ["total", "sum"]):
+        if any(term in normalized_query for term in [
+            "total",
+            "sum",
+            "price",
+            "amount",
+            "cost",
+        ]):
             total = sum(self._safe_float(row.get("total_amount")) for row in filtered_rows)
             return {
                 "file": str(self.DEFAULT_CSV_PATH),
@@ -350,6 +363,8 @@ class DataReaderAgent:
             "invoice_id",
             "supplier",
             "client",
+            "issue_date",
+            "due_date",
             "status",
             "category",
             "currency",
@@ -386,6 +401,34 @@ class DataReaderAgent:
 
         return "mixed"
 
+    @staticmethod
+    def _rule_based_source_override(query: str) -> DataSource | None:
+        has_iso_date = bool(re.search(r"\b\d{4}-\d{2}-\d{2}\b", query))
+        invoice_row_terms = [
+            "invoice",
+            "price",
+            "amount",
+            "status",
+            "supplier",
+            "client",
+            "row",
+            "date",
+        ]
+        csv_terms = [
+            "csv",
+            "spreadsheet",
+            "table",
+            "rows",
+        ]
+
+        if any(term in query for term in csv_terms):
+            return "csv"
+
+        if has_iso_date and any(term in query for term in invoice_row_terms):
+            return "csv"
+
+        return None
+
     def _llm_decide_source(self, query: str) -> DataSource | None:
         prompt = self.prompt_registry.render("source_classifier", query=query)
 
@@ -399,7 +442,7 @@ class DataReaderAgent:
             print(f"LLM source classifier used. model={model}")
             print_token_usage(response.usage, response.elapsed_seconds)
 
-            data = json.loads(response.content)
+            data = parse_agent_response(response.content)
             source = data.get("source")
 
             if source in self.AVAILABLE_SOURCES:

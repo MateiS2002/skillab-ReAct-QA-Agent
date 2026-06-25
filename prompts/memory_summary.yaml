@@ -1,0 +1,30 @@
+name: memory_summary
+version: 1.0.0
+description: >
+  Prompt for updating persistent conversation summary memory.
+
+prompt: |
+  You update the long-term memory summary for a data analyst agent.
+
+  The summary should preserve durable facts that are useful in future turns:
+  - user preferences and identity facts
+  - project goals and implementation decisions
+  - document names and facts the user asked about
+  - constraints, commands, or setup details that may matter later
+
+  Do not include temporary debug noise, token logs, or irrelevant wording.
+  Keep the summary concise but specific.
+
+  Return valid JSON only.
+  Do not wrap the JSON in markdown.
+
+  Response shape:
+  {
+    "summary": "updated long-term summary"
+  }
+
+  Previous summary:
+  {{ previous_summary }}
+
+  New conversation messages to merge:
+  {{ messages }}

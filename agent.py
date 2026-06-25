@@ -5,10 +5,14 @@ import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
+from dotenv import load_dotenv
 import requests
 import tools.basic_tools
 from prompts.registry import PromptRegistry
 from tools.tool_wrapper import ToolWrapper
+
+
+load_dotenv()
 
 
 @dataclass(frozen=True)
@@ -83,6 +87,105 @@ class OpenAIClient(LLMClient):
         )
 
 
+class AnthropicClient(LLMClient):
+    def __init__(self):
+        self.url = os.getenv("ANTHROPIC_URL", "https://api.anthropic.com/v1/messages")
+        self.model = os.getenv("ANTHROPIC_MODEL", "claude-haiku-4-5-20251001")
+        self.api_key = os.getenv("ANTHROPIC_API_KEY")
+        self.max_tokens = int(os.getenv("ANTHROPIC_MAX_TOKENS", "4096"))
+        self.prompt_cache_enabled = (
+            os.getenv("ANTHROPIC_PROMPT_CACHE", "true").lower() == "true"
+        )
+
+        if not self.api_key:
+            raise ValueError(
+                "ANTHROPIC_API_KEY is required when LLM_PROVIDER=anthropic."
+            )
+
+    def generate(self, messages: list[dict]) -> LLMResponse:
+        system_prompt, anthropic_messages = self._prepare_messages(messages)
+
+        start = time.perf_counter()
+        payload = {
+            "model": self.model,
+            "max_tokens": self.max_tokens,
+            "system": system_prompt,
+            "messages": anthropic_messages,
+        }
+
+        if self.prompt_cache_enabled:
+            payload["cache_control"] = {"type": "ephemeral"}
+
+        response = requests.post(
+            self.url,
+            headers={
+                "x-api-key": self.api_key,
+                "anthropic-version": "2023-06-01",
+                "Content-Type": "application/json",
+            },
+            json=payload,
+            timeout=60,
+        )
+        elapsed_seconds = time.perf_counter() - start
+        response.raise_for_status()
+        data = response.json()
+
+        return LLMResponse(
+            content=self._extract_text(data),
+            usage=self._normalize_usage(data.get("usage")),
+            elapsed_seconds=elapsed_seconds,
+        )
+
+    @staticmethod
+    def _prepare_messages(messages: list[dict]) -> tuple[str, list[dict]]:
+        system_parts = []
+        anthropic_messages = []
+
+        for message in messages:
+            role = message.get("role", "user")
+            content = message.get("content", "")
+
+            if role == "system":
+                system_parts.append(content)
+                continue
+
+            if role not in {"user", "assistant"}:
+                role = "user"
+
+            anthropic_messages.append({"role": role, "content": content})
+
+        return "\n\n".join(system_parts), anthropic_messages
+
+    @staticmethod
+    def _extract_text(data: dict) -> str:
+        content_blocks = data.get("content", [])
+        text_parts = [
+            block.get("text", "")
+            for block in content_blocks
+            if block.get("type") == "text"
+        ]
+        return "".join(text_parts)
+
+    @staticmethod
+    def _normalize_usage(usage: dict | None) -> dict | None:
+        if usage is None:
+            return None
+
+        input_tokens = usage.get("input_tokens", 0)
+        output_tokens = usage.get("output_tokens", 0)
+        cache_creation_tokens = usage.get("cache_creation_input_tokens", 0) or 0
+        cache_read_tokens = usage.get("cache_read_input_tokens", 0) or 0
+        total_input_tokens = input_tokens + cache_creation_tokens + cache_read_tokens
+
+        return {
+            "prompt_tokens": input_tokens,
+            "completion_tokens": output_tokens,
+            "total_tokens": total_input_tokens + output_tokens,
+            "cache_creation_input_tokens": cache_creation_tokens,
+            "cache_read_input_tokens": cache_read_tokens,
+        }
+
+
 class LLMClientFactory:
     @staticmethod
     def create() -> LLMClient:
@@ -93,6 +196,9 @@ class LLMClientFactory:
 
         if provider == "openai":
             return OpenAIClient()
+
+        if provider == "anthropic":
+            return AnthropicClient()
 
         raise ValueError(f"Unsupported LLM provider: {provider}")
 
@@ -119,11 +225,19 @@ def print_token_usage(usage: dict | None, elapsed_seconds: float | None = None) 
     prompt_tokens = usage.get("prompt_tokens", "unknown")
     completion_tokens = usage.get("completion_tokens", "unknown")
     total_tokens = usage.get("total_tokens", "unknown")
+    cache_creation_tokens = usage.get("cache_creation_input_tokens", 0)
+    cache_read_tokens = usage.get("cache_read_input_tokens", 0)
     usage_parts = [
         f"prompt={prompt_tokens}",
         f"completion={completion_tokens}",
         f"total={total_tokens}",
     ]
+
+    if cache_creation_tokens:
+        usage_parts.append(f"cache_creation={cache_creation_tokens}")
+
+    if cache_read_tokens:
+        usage_parts.append(f"cache_read={cache_read_tokens}")
 
     if isinstance(completion_tokens, int) and elapsed_seconds and elapsed_seconds > 0:
         tokens_per_second = completion_tokens / elapsed_seconds

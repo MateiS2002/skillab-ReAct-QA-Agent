@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -6,10 +7,14 @@ load_dotenv()
 
 from graph_agent.state import SupervisorState
 from graph_agent.supervisor import SupervisorAgent
+from memory.manager import PersistentSummaryMemory
 from rag.pipeline import process_document
 
 
 SAMPLE_DOCUMENTS_DIR = Path("sample_documents")
+MEMORY_SESSION_ID = os.getenv("MEMORY_SESSION_ID", "default")
+MEMORY_WINDOW_SIZE = int(os.getenv("MEMORY_WINDOW_SIZE", "6"))
+MEMORY_SUMMARIZE_THRESHOLD = int(os.getenv("MEMORY_SUMMARIZE_THRESHOLD", "10"))
 
 
 def create_initial_supervisor_state(
@@ -65,12 +70,15 @@ def print_result(state: SupervisorState) -> None:
 def main() -> None:
     supervisor = SupervisorAgent()
     graph = supervisor.build_graph()
+    memory = PersistentSummaryMemory(
+        window_size=MEMORY_WINDOW_SIZE,
+        summarize_threshold=MEMORY_SUMMARIZE_THRESHOLD,
+    )
 
     print("LangGraph Supervisor Agent")
     print("Type a query and press Enter.")
     print("Commands: /exit, /quit, /history, /clear, /load <file|path|all>")
-
-    conversation_history: list[dict[str, str]] = []
+    print(f"Memory session: {MEMORY_SESSION_ID}")
 
     while True:
         try:
@@ -87,17 +95,20 @@ def main() -> None:
             break
 
         if user_input == "/history":
-            if not conversation_history:
+            memory_context = memory.load_context(MEMORY_SESSION_ID)
+            prompt_messages = memory_context.to_prompt_messages()
+
+            if not prompt_messages:
                 print("No conversation history yet.")
                 continue
 
-            for message in conversation_history:
+            for message in prompt_messages:
                 print(f"{message['role'].title()}: {message['content']}")
             continue
 
         if user_input == "/clear":
-            conversation_history.clear()
-            print("Conversation history cleared.")
+            memory.clear(MEMORY_SESSION_ID)
+            print("Persistent conversation memory cleared.")
             continue
 
         if user_input.startswith("/load"):
@@ -135,20 +146,27 @@ def main() -> None:
                     print(f"Failed to load {path.name}: {result.error}")
             continue
 
+        memory_context = memory.load_context(MEMORY_SESSION_ID)
         initial_state = create_initial_supervisor_state(
             user_input,
-            previous_messages=conversation_history,
+            previous_messages=memory_context.to_prompt_messages(),
         )
-        final_state = graph.invoke(initial_state)
-        print_result(final_state)
+
+        try:
+            final_state = graph.invoke(initial_state)
+            print_result(final_state)
+        except Exception as error:
+            print(f"Graph error: {error}")
+            continue
 
         final_answer = final_state.get("final_answer")
-        if final_answer:
-            conversation_history.append({"role": "user", "content": user_input})
-            conversation_history.append(
-                {"role": "assistant", "content": final_answer}
-            )
-            conversation_history = conversation_history[-10:]
+        if not final_answer:
+            continue
+
+        try:
+            memory.save_turn(MEMORY_SESSION_ID, user_input, final_answer)
+        except Exception as error:
+            print(f"Memory save error: {error}")
 
 
 if __name__ == "__main__":

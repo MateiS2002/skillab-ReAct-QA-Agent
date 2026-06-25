@@ -1,0 +1,31 @@
+query,intent
+Tell me when invoice beta must be paid,search
+Look up the unpaid penalty rule in Contract Alpha,search
+Which CSV invoice belongs to DesignForge Agency?,search
+Find the arbitration language in the gamma agreement,search
+Show invoices where the client is Northwind Retail,search
+What is the due date of INV-2026-008?,search
+Find the clause about not posting confidential information publicly,search
+Which invoice row has pending status and category design?,search
+What is the issue date for the CloudWorks SRL invoice?,search
+Search the loaded documents for warranty coverage,search
+Pull the supplier client currency and total from invoice beta,extract
+Extract the dates and invoice id from INV-2026-005,extract
+Get the structured confidentiality clause from gamma,extract
+Pull out all line items from the SkillLab invoice,extract
+Extract the dispute resolution fields from Contract Gamma,extract
+Return the TechSoft invoice rows as structured fields,extract
+Extract every amount mentioned in invoice beta,extract
+Pull out the provider responsibilities from Contract Alpha,extract
+Extract policy rules related to credentials,extract
+Give me JSON for the DesignForge invoice row,extract
+Give me a short overview of Contract Gamma,summarize
+Summarize invoice beta for a non technical person,summarize
+Make a manager summary of the invoices CSV,summarize
+Summarize what Contract Alpha says about termination,summarize
+Give me a quick recap of the security policy,summarize
+Summarize the documents that mention arbitration,summarize
+Summarize the pending invoices,summarize
+Provide a short summary of Supplier Contract Delta,summarize
+Summarize the payment rules from invoice beta,summarize
+Give me a concise recap of the remote work policy,summarize

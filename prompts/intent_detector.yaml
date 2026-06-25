@@ -13,6 +13,10 @@ prompt: |
   Valid intents:
   - search: user asks for a specific fact, document answer, row/table view,
     record lookup, or general retrieval from a data source
+  - extract: user asks to extract fields, clauses, entities, dates, amounts,
+    parties, or structured values from a document or dataset
+  - summarize: user asks for a summary of a document, source, dataset, or
+    retrieved context
   - aggregate: user asks for totals, sums, counts, averages, grouped metrics
   - compare: user asks to compare values, sources, periods, documents, or differences
   - filter: user asks to filter rows, records, documents, or results by a
@@ -22,6 +26,8 @@ prompt: |
 
   Examples:
   - "What is the payment due date for invoice beta?" -> search
+  - "Extract the parties and due date from invoice beta" -> extract
+  - "Summarize contract alpha" -> summarize
   - "Show csv rows" -> search
   - "Show only rows where supplier is TechSoft" -> filter
   - "Count customers in the database" -> aggregate
@@ -40,6 +46,8 @@ prompt: |
 
   The value of "intent" must be exactly one of:
   - "search"
+  - "extract"
+  - "summarize"
   - "aggregate"
   - "compare"
   - "filter"

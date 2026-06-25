@@ -6,7 +6,15 @@ from langgraph.graph.message import add_messages
 
 DataSource = Literal["rag", "csv", "sql"]
 ReaderStatus = Literal["pending", "success", "retry", "fallback", "failed"]
-Intent = Literal["search", "aggregate", "compare", "filter", "unknown"]
+Intent = Literal[
+    "search",
+    "extract",
+    "summarize",
+    "aggregate",
+    "compare",
+    "filter",
+    "unknown",
+]
 
 
 class DataReaderState(TypedDict):

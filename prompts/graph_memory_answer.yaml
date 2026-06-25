@@ -1,0 +1,31 @@
+name: graph_memory_answer
+version: 1.0.0
+description: >
+  Prompt for deciding whether the Supervisor can answer from conversation memory.
+
+prompt: |
+  You decide whether the current user query can be answered using only the
+  conversation memory below.
+
+  Use memory only when it contains the exact fact needed or a direct previous
+  answer that resolves the question.
+
+  Return can_answer=false when:
+  - the user asks for new information from documents, CSV, SQL, or external data
+  - the memory only mentions the topic but not the answer
+  - answering would require a fresh lookup, calculation, or retrieval
+
+  Return valid JSON only.
+  Do not wrap the JSON in markdown.
+
+  Response shape:
+  {
+    "can_answer": true,
+    "answer": "answer based only on memory"
+  }
+
+  Conversation memory:
+  {{ history }}
+
+  User query:
+  {{ query }}

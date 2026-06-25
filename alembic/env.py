@@ -6,6 +6,7 @@ from sqlalchemy import pool
 from alembic import context
 from rag.database import Base, DATABASE_URL
 from rag import models
+from memory import models as memory_models
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

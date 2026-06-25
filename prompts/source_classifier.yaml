@@ -7,11 +7,12 @@ prompt: |
   You classify user data questions for a LangGraph Data Reader agent.
 
   Available sources:
-  - rag: use for documents, contracts, invoices, policies, clauses, warranties,
-    confidentiality, termination, payment due dates, and information stored in
-    loaded documents.
+  - rag: use for document text, contracts, named document files, policies,
+    clauses, warranties, confidentiality, termination, payment due dates, and
+    information stored in loaded TXT/PDF/DOCX documents.
   - csv: use for CSV files, spreadsheets, rows, columns, tabular files, local
-    data files, and simple table inspection.
+    data files, simple table inspection, invoice rows by issue date/due date,
+    invoice status, supplier/client filtering, and totals from the local CSV.
   - sql: use for databases, customers, orders, records, analytics, counts,
     aggregates, business metrics, and structured relational data.
 
@@ -23,6 +24,13 @@ prompt: |
   {
     "source": "rag"
   }
+
+  Examples:
+  - "What is the penalty in Contract Alpha?" -> rag
+  - "What is the payment due date for invoice beta?" -> rag
+  - "What is the price of the invoice from 2026-08-05?" -> csv
+  - "Show only rows where supplier is TechSoft Labs" -> csv
+  - "Count rows in the csv" -> csv
 
   The value of "source" must be exactly one of:
   - "rag"
