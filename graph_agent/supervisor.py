@@ -65,10 +65,13 @@ class SupervisorAgent:
             }
 
         history_context = self._format_previous_messages(state["previous_messages"])
+        rule_intent = self._rule_based_detect_intent(query)
         intent = (
-            self._sklearn_detect_intent(query)
+            rule_intent
+            if rule_intent == "unknown"
+            else self._sklearn_detect_intent(query)
             or self._llm_detect_intent(query, history_context)
-            or self._rule_based_detect_intent(query)
+            or rule_intent
         )
 
         if intent == "unknown":
